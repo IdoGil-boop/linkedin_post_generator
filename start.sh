@@ -187,21 +187,16 @@ start_docker() {
 init_database() {
     print_header "Initializing Database"
 
-    # Check if Prisma client exists
-    if [ ! -d "node_modules/.prisma" ]; then
-        print_warning "Generating Prisma client..."
-        pnpm db:generate
-        print_success "Prisma client generated"
-    else
-        print_success "Prisma client already generated"
-    fi
+    # Generate Prisma client
+    print_warning "Generating Prisma client..."
+    cd packages/db && npx prisma generate > /dev/null 2>&1
+    cd ../..
+    print_success "Prisma client generated"
 
-    # Run migrations or push schema
+    # Push database schema
     print_warning "Pushing database schema..."
-    pnpm db:push --accept-data-loss &> /dev/null || {
-        print_warning "Running migrations instead..."
-        pnpm db:migrate deploy
-    }
+    cd packages/db && npx prisma db push --accept-data-loss > /dev/null 2>&1
+    cd ../..
     print_success "Database schema is up to date"
 }
 
