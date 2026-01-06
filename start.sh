@@ -101,15 +101,15 @@ setup_environment() {
             NEXTAUTH_SECRET=$(openssl rand -base64 32)
             ENCRYPTION_KEY=$(openssl rand -hex 32)
 
-            # Update .env with generated secrets
+            # Update .env with generated secrets using a safe delimiter (|)
             if [[ "$OSTYPE" == "darwin"* ]]; then
                 # macOS
-                sed -i '' "s/NEXTAUTH_SECRET=.*/NEXTAUTH_SECRET=\"$NEXTAUTH_SECRET\"/" .env
-                sed -i '' "s/ENCRYPTION_KEY=.*/ENCRYPTION_KEY=\"$ENCRYPTION_KEY\"/" .env
+                sed -i '' "s|NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=\"$NEXTAUTH_SECRET\"|" .env
+                sed -i '' "s|ENCRYPTION_KEY=.*|ENCRYPTION_KEY=\"$ENCRYPTION_KEY\"|" .env
             else
                 # Linux
-                sed -i "s/NEXTAUTH_SECRET=.*/NEXTAUTH_SECRET=\"$NEXTAUTH_SECRET\"/" .env
-                sed -i "s/ENCRYPTION_KEY=.*/ENCRYPTION_KEY=\"$ENCRYPTION_KEY\"/" .env
+                sed -i "s|NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=\"$NEXTAUTH_SECRET\"|" .env
+                sed -i "s|ENCRYPTION_KEY=.*|ENCRYPTION_KEY=\"$ENCRYPTION_KEY\"|" .env
             fi
 
             print_success "Generated NEXTAUTH_SECRET and ENCRYPTION_KEY"
