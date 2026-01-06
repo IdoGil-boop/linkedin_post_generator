@@ -212,20 +212,21 @@ start_servers() {
     echo -e "${YELLOW}Starting servers in background...${NC}"
     echo ""
 
+    # Get the project root directory
+    PROJECT_ROOT=$(pwd)
+
     # Start web app in background
     print_warning "Starting Next.js web app..."
-    cd apps/web && pnpm dev > ../../logs/web.log 2>&1 &
+    (cd apps/web && pnpm dev) > logs/web.log 2>&1 &
     WEB_PID=$!
-    cd ../..
-    echo $WEB_PID > .web.pid
+    echo $WEB_PID > "${PROJECT_ROOT}/.web.pid"
     print_success "Web app starting (PID: $WEB_PID)"
 
     # Start worker in background
     print_warning "Starting BullMQ worker..."
-    cd services/worker && pnpm dev > ../../logs/worker.log 2>&1 &
+    (cd services/worker && pnpm dev) > logs/worker.log 2>&1 &
     WORKER_PID=$!
-    cd ../..
-    echo $WORKER_PID > .worker.pid
+    echo $WORKER_PID > "${PROJECT_ROOT}/.worker.pid"
     print_success "Worker starting (PID: $WORKER_PID)"
 
     echo ""
