@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+venv/
+env/
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build outputs
+dist/
+build/
+*.pyc
+__pycache__/
+*.egg-info/
+
+# Logs
+logs/
+*.log
+
+# Data files (can be uncommitted if large)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Temporary files
+tmp/
+temp/
+*.tmp
