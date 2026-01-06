@@ -1,0 +1,414 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// USER & WORKSPACE MANAGEMENT
+// ============================================================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts         Account[]
+  sessions         Session[]
+  workspaces       WorkspaceMember[]
+  createdWorkspaces Workspace[]      @relation("WorkspaceCreator")
+  auditLogs        AuditLog[]
+
+  @@index([email])
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  creatorId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  creator            User                 @relation("WorkspaceCreator", fields: [creatorId], references: [id])
+  members            WorkspaceMember[]
+  linkedinConnections LinkedInConnection[]
+  geminiConnections   GeminiConnection[]
+  brandBriefs        BrandBrief[]
+  campaignBlueprints CampaignBlueprint[]
+  linkedinCampaigns  LinkedInCampaign[]
+  postDrafts         PostDraft[]
+  assets             Asset[]
+  publishJobs        PublishJob[]
+  metricsDaily       MetricsDaily[]
+  auditLogs          AuditLog[]
+
+  @@index([slug])
+  @@index([creatorId])
+  @@map("workspaces")
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole @default(MEMBER)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+// ============================================================================
+// INTEGRATIONS
+// ============================================================================
+
+model LinkedInConnection {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  memberUrn        String   // LinkedIn member URN
+  accessTokenEnc   String   @db.Text // Encrypted access token
+  refreshTokenEnc  String?  @db.Text // Encrypted refresh token (if available)
+  expiresAt        DateTime?
+  scopes           String[] // Array of granted scopes
+  metadata         Json?    // Store ad accounts, orgs, pages, etc.
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, memberUrn])
+  @@index([workspaceId])
+  @@map("linkedin_connections")
+}
+
+model GeminiConnection {
+  id          String   @id @default(cuid())
+  workspaceId String
+  apiKeyEnc   String   @db.Text // Encrypted Gemini API key
+  metadata    Json?    // Store usage stats, model preferences, etc.
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId])
+  @@index([workspaceId])
+  @@map("gemini_connections")
+}
+
+// ============================================================================
+// BRAND BRIEF & WEBSITE INGESTION
+// ============================================================================
+
+model BrandBrief {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  siteUrl       String
+  extractedJson Json?     // Auto-extracted data from website
+  userEditsJson Json?     // User's manual edits
+  lastCrawledAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([siteUrl])
+  @@map("brand_briefs")
+}
+
+// ============================================================================
+// CAMPAIGN MANAGEMENT
+// ============================================================================
+
+enum CampaignBlueprintStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+  EXECUTED
+  FAILED
+}
+
+model CampaignBlueprint {
+  id           String                   @id @default(cuid())
+  workspaceId  String
+  objective    String                   // e.g., "BRAND_AWARENESS", "LEAD_GENERATION"
+  targetingJson Json                    // Targeting facets & entities
+  budgetJson   Json                     // Budget config, bid guidance
+  blueprintJson Json                    // Full campaign structure
+  status       CampaignBlueprintStatus  @default(DRAFT)
+  errors       Json?                    // Validation/execution errors
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  linkedinCampaigns LinkedInCampaign[]
+
+  @@index([workspaceId])
+  @@index([status])
+  @@map("campaign_blueprints")
+}
+
+enum LinkedInCampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELED
+  ARCHIVED
+}
+
+model LinkedInCampaign {
+  id               String                 @id @default(cuid())
+  workspaceId      String
+  blueprintId      String?
+  adAccountUrn     String                 // LinkedIn ad account URN
+  campaignGroupUrn String?                // Optional campaign group
+  campaignUrn      String                 @unique // LinkedIn campaign URN
+  status           LinkedInCampaignStatus @default(DRAFT)
+  metadata         Json?                  // Store campaign details, creatives, etc.
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  blueprint CampaignBlueprint? @relation(fields: [blueprintId], references: [id])
+
+  @@index([workspaceId])
+  @@index([blueprintId])
+  @@index([campaignUrn])
+  @@index([status])
+  @@map("linkedin_campaigns")
+}
+
+// ============================================================================
+// CONTENT STUDIO
+// ============================================================================
+
+enum PostDraftStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  FAILED
+}
+
+model PostDraft {
+  id          String          @id @default(cuid())
+  workspaceId String
+  authorUrn   String          // LinkedIn member or org URN
+  text        String          @db.Text
+  landingUrl  String?
+  hashtagsJson Json?          // Array of hashtags
+  status      PostDraftStatus @default(DRAFT)
+  scheduledFor DateTime?
+  publishedAt DateTime?
+  metadata    Json?           // Store images, videos, engagement data, etc.
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([status])
+  @@index([scheduledFor])
+  @@map("post_drafts")
+}
+
+// ============================================================================
+// ASSETS (Images, Creatives)
+// ============================================================================
+
+enum AssetType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+}
+
+model Asset {
+  id          String    @id @default(cuid())
+  workspaceId String
+  type        AssetType @default(IMAGE)
+  storageUrl  String    // S3/R2 URL
+  prompt      String?   @db.Text // Original prompt for generated images
+  model       String?   // e.g., "gemini-2.5-flash-image"
+  width       Int?
+  height      Int?
+  metadata    Json?     // SynthID info, generation params, etc.
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([type])
+  @@map("assets")
+}
+
+// ============================================================================
+// PUBLISH JOBS & SCHEDULING
+// ============================================================================
+
+enum PublishJobType {
+  ORGANIC_POST
+  AD_SYNC
+  METRICS_SYNC
+}
+
+enum PublishJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  RETRYING
+}
+
+model PublishJob {
+  id          String           @id @default(cuid())
+  workspaceId String
+  type        PublishJobType
+  runAt       DateTime
+  payloadJson Json             // Job-specific data
+  status      PublishJobStatus @default(PENDING)
+  attempts    Int              @default(0)
+  lastError   String?          @db.Text
+  completedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([type])
+  @@index([status])
+  @@index([runAt])
+  @@map("publish_jobs")
+}
+
+// ============================================================================
+// METRICS & REPORTING
+// ============================================================================
+
+enum MetricEntityType {
+  CAMPAIGN
+  CREATIVE
+  POST
+}
+
+model MetricsDaily {
+  id          String           @id @default(cuid())
+  workspaceId String
+  date        DateTime         @db.Date
+  entityType  MetricEntityType
+  entityUrn   String           // Campaign/creative/post URN
+  metricsJson Json             // Store all metrics (impressions, clicks, spend, etc.)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, date, entityType, entityUrn])
+  @@index([workspaceId])
+  @@index([date])
+  @@index([entityType])
+  @@map("metrics_daily")
+}
+
+// ============================================================================
+// AUDIT LOG
+// ============================================================================
+
+enum AuditAction {
+  WORKSPACE_CREATED
+  MEMBER_ADDED
+  MEMBER_REMOVED
+  LINKEDIN_CONNECTED
+  CAMPAIGN_CREATED
+  CAMPAIGN_PAUSED
+  POST_PUBLISHED
+  POST_SCHEDULED
+  METRICS_SYNCED
+}
+
+model AuditLog {
+  id          String      @id @default(cuid())
+  workspaceId String
+  userId      String
+  action      AuditAction
+  details     Json?       // Action-specific details
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime    @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
