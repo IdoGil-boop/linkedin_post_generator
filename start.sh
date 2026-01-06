@@ -297,7 +297,9 @@ mkdir -p logs
 
 # Main execution
 main() {
-    clear
+    # Clear screen if in interactive terminal
+    [ -t 0 ] && clear 2>/dev/null || true
+
     echo -e "${BLUE}"
     echo "╔════════════════════════════════════════════════════╗"
     echo "║                                                    ║"
@@ -314,10 +316,17 @@ main() {
     start_servers
     print_summary
 
-    echo -e "${GREEN}✓ Setup complete! Press Ctrl+C to stop monitoring logs${NC}\n"
+    echo -e "${GREEN}✓ Setup complete!${NC}\n"
 
-    # Tail logs
-    tail -f logs/web.log logs/worker.log 2>/dev/null || true
+    # Only tail logs if in interactive terminal
+    if [ -t 0 ]; then
+        echo -e "${GREEN}Press Ctrl+C to stop monitoring logs${NC}\n"
+        tail -f logs/web.log logs/worker.log 2>/dev/null || true
+    else
+        echo -e "${YELLOW}Services running. View logs:${NC}"
+        echo -e "  tail -f logs/web.log"
+        echo -e "  tail -f logs/worker.log"
+    fi
 }
 
 # Handle Ctrl+C
