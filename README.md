@@ -53,6 +53,28 @@ linkedin-marketing-agent/
 
 ### Local Development
 
+#### **Automated Setup (Recommended)**
+
+```bash
+./start.sh
+```
+
+This script will:
+- ✅ Check prerequisites (Node.js, pnpm, Docker)
+- ✅ Install dependencies
+- ✅ Generate secure secrets (NEXTAUTH_SECRET, ENCRYPTION_KEY)
+- ✅ Start Docker containers (Postgres, Redis, MinIO)
+- ✅ Initialize database with Prisma
+- ✅ Start web app and worker in background
+- ✅ Display all service URLs and logs
+
+**To stop all services:**
+```bash
+./stop.sh
+```
+
+#### **Manual Setup**
+
 1. **Clone and install dependencies**:
    ```bash
    git clone <repo-url>
@@ -80,7 +102,7 @@ linkedin-marketing-agent/
 4. **Initialize database**:
    ```bash
    pnpm db:generate    # Generate Prisma client
-   pnpm db:migrate     # Run migrations
+   pnpm db:push        # Push schema to database
    ```
 
 5. **Start development servers**:
