@@ -187,17 +187,25 @@ start_docker() {
 init_database() {
     print_header "Initializing Database"
 
+    # Load environment variables
+    if [ -f ".env" ]; then
+        export $(grep -v '^#' .env | xargs)
+    fi
+
     # Generate Prisma client
     print_warning "Generating Prisma client..."
-    cd packages/db && npx prisma generate > /dev/null 2>&1
-    cd ../..
+    (cd packages/db && npx prisma generate > /dev/null 2>&1)
     print_success "Prisma client generated"
 
     # Push database schema
     print_warning "Pushing database schema..."
-    cd packages/db && npx prisma db push --accept-data-loss > /dev/null 2>&1
-    cd ../..
-    print_success "Database schema is up to date"
+    (cd packages/db && npx prisma db push --accept-data-loss > /dev/null 2>&1)
+    if [ $? -eq 0 ]; then
+        print_success "Database schema is up to date"
+    else
+        print_error "Failed to push database schema. Check DATABASE_URL in .env"
+        exit 1
+    fi
 }
 
 # Start development servers
