@@ -16,12 +16,6 @@ export default function Home() {
           >
             Get Started
           </a>
-          <a
-            href="https://github.com"
-            className="px-6 py-3 bg-gray-200 text-gray-900 rounded-lg hover:bg-gray-300 transition-colors"
-          >
-            Documentation
-          </a>
         </div>
 
         <div className="mt-16 grid md:grid-cols-3 gap-8 text-left">

@@ -1,5 +1,6 @@
 import NextAuth, { type DefaultSession } from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
+import LinkedIn from "next-auth/providers/linkedin";
 import { db } from "@linkedin-agent/db";
 import { env } from "./env";
 
@@ -14,9 +15,15 @@ declare module "next-auth" {
 export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter: PrismaAdapter(db),
   providers: [
-    // Add your auth providers here
-    // Example: Google, GitHub, Email, etc.
-    // For now, this is a placeholder for the actual providers
+    LinkedIn({
+      clientId: env.LINKEDIN_CLIENT_ID,
+      clientSecret: env.LINKEDIN_CLIENT_SECRET,
+      authorization: {
+        params: {
+          scope: "openid profile email w_member_social",
+        },
+      },
+    }),
   ],
   session: {
     strategy: "database",
@@ -30,4 +37,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
   },
   secret: env.NEXTAUTH_SECRET,
+  pages: {
+    signIn: "/auth/signin",
+  },
 });
